@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SafeVault - Secure User Registration</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 500px;
+            margin: 50px auto;
+            padding: 20px;
+        }
+        .form-group {
+            margin-bottom: 15px;
+        }
+        label {
+            display: block;
+            margin-bottom: 5px;
+            font-weight: bold;
+        }
+        input {
+            width: 100%;
+            padding: 10px;
+            border: 1px solid #ccc;
+            border-radius: 4px;
+            box-sizing: border-box;
+        }
+        button {
+            background-color: #007bff;
+            color: white;
+            padding: 10px 20px;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+        }
+        button:hover {
+            background-color: #0056b3;
+        }
+        .error {
+            color: red;
+            margin-top: 5px;
+            font-size: 14px;
+        }
+        .success {
+            color: green;
+            margin-top: 10px;
+        }
+        .info {
+            background-color: #e7f3ff;
+            padding: 15px;
+            border-radius: 4px;
+            margin-bottom: 20px;
+        }
+    </style>
+</head>
+<body>
+    <h1>SafeVault Registration</h1>
+
+    <div class="info">
+        <strong>Security Features:</strong>
+        <ul>
+            <li>Input validation prevents XSS attacks</li>
+            <li>Parameterized queries prevent SQL injection</li>
+            <li>All inputs are sanitized before processing</li>
+        </ul>
+    </div>
+
+    <form id="registrationForm" action="/api/users/submit" method="post">
+        <div class="form-group">
+            <label for="username">Username:</label>
+            <input type="text"
+                   id="username"
+                   name="username"
+                   pattern="^[a-zA-Z0-9_]{3,50}$"
+                   title="Username must be 3-50 alphanumeric characters or underscores"
+                   required>
+            <div id="usernameError" class="error"></div>
+        </div>
+
+        <div class="form-group">
+            <label for="email">Email:</label>
+            <input type="email"
+                   id="email"
+                   name="email"
+                   required>
+            <div id="emailError" class="error"></div>
+        </div>
+
+        <button type="submit">Submit</button>
+
+        <div id="result"></div>
+    </form>
+
+    <script>
+        // Client-side validation (defense in depth - server also validates)
+        const form = document.getElementById('registrationForm');
+        const usernameInput = document.getElementById('username');
+        const emailInput = document.getElementById('email');
+
+        // Dangerous patterns to check on client side
+        const dangerousPatterns = [
+            /<script/i,
+            /<\/script>/i,
+            /javascript:/i,
+            /onerror=/i,
+            /onload=/i,
+            /onclick=/i,
+            /<iframe/i,
+            /'/,
+            /"/,
+            /--/,
+            /;/
+        ];
+
+        function containsDangerousPattern(input) {
+            return dangerousPatterns.some(pattern => pattern.test(input));
+        }
+
+        function validateInput(input, errorElement) {
+            if (containsDangerousPattern(input.value)) {
+                errorElement.textContent = 'Input contains potentially dangerous characters';
+                return false;
+            }
+            errorElement.textContent = '';
+            return true;
+        }
+
+        usernameInput.addEventListener('input', () => {
+            validateInput(usernameInput, document.getElementById('usernameError'));
+        });
+
+        emailInput.addEventListener('input', () => {
+            validateInput(emailInput, document.getElementById('emailError'));
+        });
+
+        form.addEventListener('submit', async (e) => {
+            e.preventDefault();
+
+            const usernameValid = validateInput(usernameInput, document.getElementById('usernameError'));
+            const emailValid = validateInput(emailInput, document.getElementById('emailError'));
+
+            if (!usernameValid || !emailValid) {
+                return;
+            }
+
+            try {
+                const response = await fetch('/api/users/submit', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({
+                        username: usernameInput.value,
+                        email: emailInput.value
+                    })
+                });
+
+                const result = await response.json();
+                const resultDiv = document.getElementById('result');
+
+                if (response.ok) {
+                    resultDiv.innerHTML = '<div class="success">User registered successfully!</div>';
+                    form.reset();
+                } else {
+                    resultDiv.innerHTML = '<div class="error">' +
+                        (result.errors ? result.errors.join('<br>') : result.error) +
+                        '</div>';
+                }
+            } catch (error) {
+                document.getElementById('result').innerHTML =
+                    '<div class="error">An error occurred. Please try again.</div>';
+            }
+        });
+    </script>
+</body>
+</html>

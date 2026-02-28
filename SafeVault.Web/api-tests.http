@@ -1,0 +1,201 @@
+### SafeVault API Tests with JWT Authentication
+### Use with VS Code REST Client extension
+
+@baseUrl = http://localhost:5250
+@contentType = application/json
+
+### ============================================
+### STEP 1: REGISTER USERS
+### ============================================
+
+### Register Admin User
+# @name registerAdmin
+POST {{baseUrl}}/api/auth/register
+Content-Type: {{contentType}}
+
+{
+    "username": "admin_user",
+    "email": "admin@example.com",
+    "password": "AdminPass123!",
+    "role": "Admin"
+}
+
+### Register Manager User
+# @name registerManager
+POST {{baseUrl}}/api/auth/register
+Content-Type: {{contentType}}
+
+{
+    "username": "manager_user",
+    "email": "manager@example.com",
+    "password": "ManagerPass123!",
+    "role": "Manager"
+}
+
+### Register Regular User
+# @name registerUser
+POST {{baseUrl}}/api/auth/register
+Content-Type: {{contentType}}
+
+{
+    "username": "regular_user",
+    "email": "user@example.com",
+    "password": "UserPass123!",
+    "role": "User"
+}
+
+### ============================================
+### STEP 2: LOGIN TO GET JWT TOKENS
+### ============================================
+
+### Login as Admin (save the token!)
+# @name loginAdmin
+POST {{baseUrl}}/api/auth/login
+Content-Type: {{contentType}}
+
+{
+    "username": "admin_user",
+    "password": "AdminPass123!"
+}
+
+### Login as Manager
+# @name loginManager
+POST {{baseUrl}}/api/auth/login
+Content-Type: {{contentType}}
+
+{
+    "username": "manager_user",
+    "password": "ManagerPass123!"
+}
+
+### Login as Regular User
+# @name loginUser
+POST {{baseUrl}}/api/auth/login
+Content-Type: {{contentType}}
+
+{
+    "username": "regular_user",
+    "password": "UserPass123!"
+}
+
+### ============================================
+### STEP 3: USE TOKENS FOR PROTECTED ENDPOINTS
+### Copy the "token" value from login response
+### ============================================
+
+### Set your tokens here (copy from login responses)
+@adminToken = YOUR_ADMIN_TOKEN_HERE
+@managerToken = YOUR_MANAGER_TOKEN_HERE
+@userToken = YOUR_USER_TOKEN_HERE
+
+### ============================================
+### JWT TOKEN VALIDATION
+### ============================================
+
+### Validate Admin Token
+GET {{baseUrl}}/api/auth/validate
+Authorization: Bearer {{adminToken}}
+
+### Refresh Token
+POST {{baseUrl}}/api/auth/refresh
+Authorization: Bearer {{adminToken}}
+
+### ============================================
+### ADMIN ENDPOINTS (JWT Protected)
+### ============================================
+
+### Admin Dashboard - With Admin Token (should succeed)
+GET {{baseUrl}}/api/admin/dashboard
+Authorization: Bearer {{adminToken}}
+
+### Admin Dashboard - With User Token (should fail 403)
+GET {{baseUrl}}/api/admin/dashboard
+Authorization: Bearer {{userToken}}
+
+### Admin Dashboard - Without Token (should fail 401)
+GET {{baseUrl}}/api/admin/dashboard
+
+### Get All Users - Admin Token
+GET {{baseUrl}}/api/admin/users
+Authorization: Bearer {{adminToken}}
+
+### Get All Users - Manager Token (should succeed)
+GET {{baseUrl}}/api/admin/users
+Authorization: Bearer {{managerToken}}
+
+### Get All Users - User Token (should fail 403)
+GET {{baseUrl}}/api/admin/users
+Authorization: Bearer {{userToken}}
+
+### Get User by ID
+GET {{baseUrl}}/api/admin/users/1
+Authorization: Bearer {{adminToken}}
+
+### Get Users by Role
+GET {{baseUrl}}/api/admin/users/by-role/Admin
+Authorization: Bearer {{adminToken}}
+
+### Assign Role (Admin only)
+PUT {{baseUrl}}/api/admin/users/3/role
+Content-Type: {{contentType}}
+Authorization: Bearer {{adminToken}}
+
+{
+    "role": "Manager"
+}
+
+### View Audit Logs - Admin Token
+GET {{baseUrl}}/api/admin/audit-logs
+Authorization: Bearer {{adminToken}}
+
+### View Audit Logs - Manager Token (should succeed)
+GET {{baseUrl}}/api/admin/audit-logs
+Authorization: Bearer {{managerToken}}
+
+### ============================================
+### SECURITY TESTS
+### ============================================
+
+### Login with wrong password (should fail)
+POST {{baseUrl}}/api/auth/login
+Content-Type: {{contentType}}
+
+{
+    "username": "admin_user",
+    "password": "WrongPassword!"
+}
+
+### Register with weak password (should fail)
+POST {{baseUrl}}/api/auth/register
+Content-Type: {{contentType}}
+
+{
+    "username": "weak_user",
+    "email": "weak@example.com",
+    "password": "weak",
+    "role": "User"
+}
+
+### Access with invalid token (should fail 401)
+GET {{baseUrl}}/api/admin/dashboard
+Authorization: Bearer invalid_token_here
+
+### Access with expired token format (should fail 401)
+GET {{baseUrl}}/api/admin/dashboard
+Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxIiwiZXhwIjoxfQ.invalid
+
+### ============================================
+### ROLE-BASED ACCESS CONTROL MATRIX
+### ============================================
+#
+# Endpoint                       | Admin | Manager | User | No Auth
+# -------------------------------|-------|---------|------|--------
+# POST /auth/register            |   ✓   |    ✓    |   ✓  |    ✓
+# POST /auth/login               |   ✓   |    ✓    |   ✓  |    ✓
+# GET  /auth/validate            |   ✓   |    ✓    |   ✓  |   401
+# GET  /admin/dashboard          |   ✓   |   403   |  403 |   401
+# GET  /admin/users              |   ✓   |    ✓    |  403 |   401
+# PUT  /admin/users/{id}/role    |   ✓   |   403   |  403 |   401
+# DELETE /admin/users/{id}       |   ✓   |   403   |  403 |   401
+# GET  /admin/audit-logs         |   ✓   |    ✓    |  403 |   401
+#
